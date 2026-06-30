@@ -39,6 +39,7 @@ public abstract class MemqEC2BrokerRebootAction extends RebootEC2InstanceAction 
             Ec2Utils.waitForInstanceStateChange(
                     ec2Client, getInstanceId(), RUNNING_STATE, logger());
         } catch (Exception e) {
+            logger().warning("Failed to confirm running state for instance " + getInstanceId() + ": " + e.getMessage());
             return false;
         }
         return true;

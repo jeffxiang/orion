@@ -73,7 +73,8 @@ public class KafkaTopicSensor extends KafkaSensor {
 
       logger.info(() -> "Updated topic info for cluster: " + cluster.getName());
     } catch (Exception e) {
-      logger.log(Level.SEVERE, "Failed to populate Kafka topic info", e);
+      logger.log(Level.SEVERE, "Failed to populate Kafka topic info for cluster: " + cluster.getName(), e);
+      throw e;
     }
   }
 

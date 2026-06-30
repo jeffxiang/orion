@@ -61,6 +61,7 @@ public abstract class MemqEC2BrokerDecommissionAction extends NodeDecommissionAc
         try {
             Ec2Utils.waitForInstanceStateChange(ec2Client, instanceId, TERMINATION_STATE, logger());
         } catch (Exception e) {
+            logger().warning("Failed to confirm termination state for instance " + instanceId + ": " + e.getMessage());
             return false;
         }
         return true;

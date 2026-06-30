@@ -129,6 +129,7 @@ public class OrionServer extends Application<OrionConf> {
       environment.lifecycle().manage(mgr);
     } catch (Exception e) {
       logger.log(Level.SEVERE, "Failed to initialize GlobalPluginManager", e);
+      throw new PluginConfigurationException(e);
     }
   }
 
@@ -241,8 +242,8 @@ public class OrionServer extends Application<OrionConf> {
         Map<String, Object> clusterConf = clusterConfig.getConfiguration();
         cluster.initialize(clusterConf);
       } catch (Exception e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
+        logger.log(Level.SEVERE, "Failed to initialize cluster: " + clusterId, e);
+        continue;
       }
       mgr.addCluster(cluster);
       logger.info("Initialized cluster:" + cluster.getName());

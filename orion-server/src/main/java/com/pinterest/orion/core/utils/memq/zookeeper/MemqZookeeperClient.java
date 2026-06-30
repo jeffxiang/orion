@@ -6,8 +6,11 @@ import org.apache.curator.framework.CuratorFrameworkFactory;
 import org.apache.curator.retry.ExponentialBackoffRetry;
 
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class MemqZookeeperClient {
+    private static final Logger logger = Logger.getLogger(MemqZookeeperClient.class.getCanonicalName());
     public static final String BROKERS = "/brokers";
     public static final String TOPICS = "/topics";
     public static final String GOVERNOR = "/governor";
@@ -147,6 +150,7 @@ public class MemqZookeeperClient {
         try {
             return getNodeData(GOVERNOR);
         } catch (Exception e) {
+            logger.log(Level.WARNING, "Failed to retrieve governor IP from ZooKeeper", e);
             return null;
         }
     }

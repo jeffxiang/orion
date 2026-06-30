@@ -140,6 +140,7 @@ public class KafkaCluster extends Cluster {
       defaultRf = Integer.parseInt(defaultRfConfig.all().get().get(brokerConfigResource)
           .get("default.replication.factor").value());
     } catch (Exception e) {
+      logger().log(Level.WARNING, "Failed to fetch cluster default replication factor", e);
     }
     return defaultRf;
   }

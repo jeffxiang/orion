@@ -22,6 +22,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Level;
 
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.hbase.HBaseConfiguration;
@@ -107,7 +108,7 @@ public class HBaseClusterSensor extends HBaseSensor {
       cluster.setAttribute("namespaceTableDescriptor", tableDescriptorMap, getName());
 
     } catch (Exception e) {
-      e.printStackTrace();
+      logger.log(Level.SEVERE, "Failed to observe HBase cluster", e);
       throw e;
     }
   }

@@ -21,6 +21,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.logging.Level;
 
 import com.pinterest.orion.core.utils.memq.zookeeper.MemqZookeeperClient;
 
@@ -133,7 +134,7 @@ public class MemqClusterSensor extends MemqSensor {
       setAttribute(cluster, WRITE_ASSIGNMENTS, writeBrokerAssignments);
       setAttribute(cluster, CLUSTER_CONTEXT, clusterContext);
     } catch (Exception e) {
-      e.printStackTrace();
+      logger.log(Level.SEVERE, "Failed to observe MemQ cluster", e);
       throw e;
     }
   }
