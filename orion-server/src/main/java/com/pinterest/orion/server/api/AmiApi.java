@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.annotation.security.RolesAllowed;
 import javax.ws.rs.GET;
 import javax.ws.rs.PUT;
 import javax.ws.rs.Path;
@@ -27,6 +28,7 @@ import javax.ws.rs.QueryParam;
 import javax.ws.rs.core.MediaType;
 import com.pinterest.orion.core.ClusterManager;
 import com.pinterest.orion.core.actions.aws.AmiTagManager;
+import com.pinterest.orion.server.config.OrionConf;
 
 @Path("/")
 @Produces({ MediaType.APPLICATION_JSON })
@@ -65,6 +67,7 @@ public class AmiApi extends BaseClustersApi {
     return amiTagManager.getAmiListAsync(filter);
   }
 
+  @RolesAllowed({ OrionConf.ADMIN_ROLE })
   @Path("/updateImageTag")
   @PUT
   public void updateImageTag(

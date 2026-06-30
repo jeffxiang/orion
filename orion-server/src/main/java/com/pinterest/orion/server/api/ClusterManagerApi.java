@@ -159,6 +159,7 @@ public class ClusterManagerApi extends BaseClustersApi {
     return builder.toString();
   }
 
+  @RolesAllowed({ OrionConf.ADMIN_ROLE })
   @Path("/clustersdump")
   @GET
   public Map<String, Cluster> getDump() {
