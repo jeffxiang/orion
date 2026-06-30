@@ -26,6 +26,8 @@ import java.security.NoSuchAlgorithmException;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.CertificateException;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import javax.naming.AuthenticationException;
 import javax.net.ssl.SSLContext;
@@ -47,6 +49,7 @@ import org.apache.http.util.EntityUtils;
 
 public class NetworkUtils {
 
+  private static final Logger logger = Logger.getLogger(NetworkUtils.class.getCanonicalName());
   private static SSLConnectionSocketFactory factory;
 
   public static String getIPFromHostnameIfAvailable(String hostname) {
@@ -242,11 +245,13 @@ public class NetworkUtils {
       sc = new Socket("localhost", port);
       return true;
     } catch (IOException e) {
+      logger.log(Level.FINE, "Port " + port + " is not available", e);
     } finally {
       if (sc != null) {
         try {
           sc.close();
         } catch (IOException e) {
+          logger.log(Level.FINE, "Failed to close socket for port check on port " + port, e);
         }
       }
     }

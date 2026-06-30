@@ -20,6 +20,8 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.io.Input;
@@ -30,6 +32,7 @@ import com.pinterest.orion.core.PluginConfigurationException;
 
 public class FileBackedClusterStateSink implements ClusterStateSink {
 
+  private static final Logger logger = Logger.getLogger(FileBackedClusterStateSink.class.getCanonicalName());
   private File checkPointDir;
 
   @Override
@@ -51,8 +54,7 @@ public class FileBackedClusterStateSink implements ClusterStateSink {
           new Output(new FileOutputStream(checkPointFileForCluster(cluster.getClusterId()))),
           cluster);
     } catch (Exception e) {
-      // TODO Auto-generated catch block
-      e.printStackTrace();
+      logger.log(Level.SEVERE, "Failed to serialize cluster state for cluster: " + cluster.getClusterId(), e);
     }
   }
 
@@ -68,8 +70,7 @@ public class FileBackedClusterStateSink implements ClusterStateSink {
       try {
         return (Cluster) kryo.readClassAndObject(new Input(new FileInputStream(checkPointFileForCluster)));
       } catch (FileNotFoundException e) {
-        // TODO Auto-generated catch block
-        e.printStackTrace();
+        logger.log(Level.SEVERE, "Checkpoint file not found for cluster: " + clusterId, e);
       }
     }
     return null;
