@@ -36,7 +36,6 @@ import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpPost;
 import org.apache.http.client.methods.HttpPut;
 import org.apache.http.client.methods.HttpRequestBase;
-import org.apache.http.conn.ssl.NoopHostnameVerifier;
 import org.apache.http.conn.ssl.SSLConnectionSocketFactory;
 import org.apache.http.entity.StringEntity;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -103,7 +102,7 @@ public class NetworkUtils {
     } else {
       sslContext = SSLContext.getDefault();
     }
-    factory = new SSLConnectionSocketFactory(sslContext, NoopHostnameVerifier.INSTANCE);
+    factory = new SSLConnectionSocketFactory(sslContext);
   }
 
   /**

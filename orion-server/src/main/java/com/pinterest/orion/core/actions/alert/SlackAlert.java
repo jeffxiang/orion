@@ -125,7 +125,7 @@ public class SlackAlert extends Alert {
   public void initialize(Map<String, Object> config) throws PluginConfigurationException {
     super.initialize(config);
     if (!config.containsKey(CONFIG_SLACK_INCOMING_WEBHOOK_KEY)) {
-      System.out.println(config);
+      logger.severe("Missing config key: " + CONFIG_SLACK_INCOMING_WEBHOOK_KEY);
       throw new PluginConfigurationException(
           "Missing config " + CONFIG_SLACK_INCOMING_WEBHOOK_KEY + " for plugin " + this.getClass());
     }

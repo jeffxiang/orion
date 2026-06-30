@@ -15,6 +15,7 @@
  *******************************************************************************/
 package com.pinterest.orion.server.api.kafka;
 
+import javax.annotation.security.RolesAllowed;
 import javax.validation.constraints.NotNull;
 import javax.ws.rs.BadRequestException;
 import javax.ws.rs.Consumes;
@@ -27,6 +28,7 @@ import javax.ws.rs.core.MediaType;
 
 import com.pinterest.orion.core.ClusterManager;
 import com.pinterest.orion.core.automation.sensor.kafka.KafkaConsumerGroupOffsetSensor;
+import com.pinterest.orion.server.config.OrionConf;
 import com.pinterest.orion.core.kafka.Brokerset;
 import com.pinterest.orion.core.kafka.KafkaCluster;
 import com.pinterest.orion.core.kafka.KafkaConsumerGroupDescription;
@@ -55,6 +57,7 @@ public class KafkaClusterApi extends BaseClustersApi {
     return Collections.EMPTY_LIST;
   }
 
+  @RolesAllowed({ OrionConf.ADMIN_ROLE })
   @Path("/brokerset")
   @PUT
   public void createBrokerset(@PathParam("clusterId") @NotNull String clusterId,

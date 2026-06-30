@@ -272,10 +272,8 @@ public class OrionServer extends Application<OrionConf> {
     environment.jersey().register(new NodeApi(mgr));
     environment.jersey().register(new MetricsApi(mgr));
     environment.jersey().register(new ActionEngineApi(mgr));
-    environment.jersey().register(new NodeRegistrationApi(mgr)); // TODO: this should be removed in
-                                                                 // the future and the admin api
-                                                                 // should be the endpoint for
-                                                                 // registeration
+    // NodeRegistrationApi is only registered on the admin port (registerAdminAPIs).
+    // It was previously duplicated here on the public API port without authentication.
     environment.jersey().register(new AmiApi(mgr));
     if (configuration.getCustomApiFactoryClasses() != null) {
       for (String factoryClass : configuration.getCustomApiFactoryClasses()) {
