@@ -60,7 +60,7 @@ public class RebootEC2InstanceAction extends NodeAction {
     boolean prevMaintenanceMode = false;
     prevMaintenanceMode = node.isUnderMaintenance();
     node.setMaintenance(true);
-    String hostname = extractHostname();
+    hostname = Ec2Utils.resolveHostname(node);
     Map<String, String> env = node.getAgentNodeInfo().getEnvironment();
     if (!env.containsKey(OrionConstants.INSTANCE_ID)) {
       throw new Exception("Failed to get instance ID for " + hostname + " from agent node info");
@@ -108,18 +108,6 @@ public class RebootEC2InstanceAction extends NodeAction {
         }
       }
     }
-  }
-
-  private String extractHostname() {
-    // get hostname from agent node info if it exists
-    if (node.getAgentNodeInfo() != null) {
-      hostname = node.getAgentNodeInfo().getHostname();
-    }
-    // fallback to current node info if hostname not in agent node info
-    if (hostname == null) {
-      hostname = node.getCurrentNodeInfo().getHostname();
-    }
-    return hostname;
   }
 
   protected void rebootInstance(Ec2Client ec2Client) {

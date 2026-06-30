@@ -11,6 +11,8 @@ import software.amazon.awssdk.services.ec2.Ec2Client;
 import software.amazon.awssdk.services.ec2.model.DescribeInstanceStatusRequest;
 import software.amazon.awssdk.services.ec2.model.DescribeInstanceStatusResponse;
 import software.amazon.awssdk.services.ec2.model.InstanceStateName;
+import software.amazon.awssdk.services.ec2.model.TerminateInstancesRequest;
+import software.amazon.awssdk.services.ec2.model.TerminateInstancesResponse;
 import software.amazon.awssdk.services.route53.Route53Client;
 import software.amazon.awssdk.services.route53.model.Change;
 import software.amazon.awssdk.services.route53.model.ChangeAction;
@@ -29,6 +31,8 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+import com.pinterest.orion.core.Node;
+
 public class Ec2Utils {
 
   public static Set<InstanceStateName> EC2_TERMIMATED_STATES = new HashSet<>(
@@ -37,6 +41,67 @@ public class Ec2Utils {
           .singleton(InstanceStateName.RUNNING);
   public static String CONF_ROUTE53_ZONE_ID = "zoneId";
   public static String CONF_ROUTE53_ZONE_NAME = "zoneName";
+
+  /**
+   * Resolves hostname from a node, preferring agent node info over current node info.
+   */
+  public static String resolveHostname(Node node) {
+    String hostname = null;
+    if (node.getAgentNodeInfo() != null) {
+      hostname = node.getAgentNodeInfo().getHostname();
+    }
+    if (hostname == null) {
+      hostname = node.getCurrentNodeInfo().getHostname();
+    }
+    return hostname;
+  }
+
+  /**
+   * Terminates an EC2 instance and waits until it reaches a terminated state.
+   * @return true if termination succeeded, false otherwise
+   */
+  public static boolean terminateInstanceAndWait(
+      Ec2Client ec2Client,
+      String instanceId,
+      Logger logger) throws InterruptedException {
+    TerminateInstancesRequest terminateInstancesRequest = TerminateInstancesRequest.builder()
+        .instanceIds(instanceId).build();
+    try {
+      TerminateInstancesResponse terminateInstancesResponse = ec2Client
+          .terminateInstances(terminateInstancesRequest);
+      if (!terminateInstancesResponse.hasTerminatingInstances()) {
+        return false;
+      }
+    } catch (Exception e) {
+      logger.log(Level.SEVERE, "Failed to terminate instance " + instanceId, e);
+      return false;
+    }
+    waitForInstanceStateChange(ec2Client, instanceId, EC2_TERMIMATED_STATES, logger);
+    return true;
+  }
+
+  /**
+   * Polls EC2Helper until a host reaches terminated state, with configurable intervals and timeout.
+   * @return true if the host terminated within the timeout, false otherwise
+   */
+  public static boolean pollUntilHostTerminated(
+      EC2Helper ec2Helper,
+      String hostName,
+      int checkIntervalMs,
+      int timeoutMs,
+      Logger logger) throws InterruptedException {
+    long startTime = System.currentTimeMillis();
+    while (true) {
+      Thread.sleep(checkIntervalMs);
+      long elapsedTime = System.currentTimeMillis() - startTime;
+      if (ec2Helper.isHostTerminated(hostName)) {
+        return true;
+      } else if (elapsedTime > timeoutMs) {
+        logger.warning("Timed out waiting for host " + hostName + " to terminate after " + elapsedTime + " ms.");
+        return false;
+      }
+    }
+  }
 
   public static void waitForInstanceStateChange(Ec2Client client,
                                                 String instanceId,

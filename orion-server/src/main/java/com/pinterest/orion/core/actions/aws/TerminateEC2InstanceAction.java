@@ -27,21 +27,13 @@ import software.amazon.awssdk.services.ec2.model.DescribeInstanceStatusRequest;
 import software.amazon.awssdk.services.ec2.model.DescribeInstanceStatusResponse;
 import software.amazon.awssdk.services.ec2.model.InstanceStateName;
 import software.amazon.awssdk.services.ec2.model.InstanceStatus;
-import software.amazon.awssdk.services.ec2.model.TerminateInstancesRequest;
-import software.amazon.awssdk.services.ec2.model.TerminateInstancesResponse;
 
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 import java.util.logging.Level;
 
 public class TerminateEC2InstanceAction extends NodeAction {
   public static final String ATTR_CAUSE_KEY = "cause";
-  private static Set<InstanceStateName> terminatedStates = new HashSet<>(
-      Arrays.asList(InstanceStateName.STOPPED, InstanceStateName.TERMINATED));
-
   private String hostname;
   private String instanceId;
 
@@ -102,28 +94,17 @@ public class TerminateEC2InstanceAction extends NodeAction {
 
   protected boolean terminateInstanceAndWaitUntilCompleted(String instanceId, Ec2Client ec2Client) {
     getResult().appendOut("Attempting to terminate the host");
-    // termination
-    TerminateInstancesRequest terminateInstancesRequest = TerminateInstancesRequest.builder()
-        .instanceIds(instanceId).build();
     try {
-      TerminateInstancesResponse terminateInstancesResponse = ec2Client
-          .terminateInstances(terminateInstancesRequest);
-      if (!terminateInstancesResponse.hasTerminatingInstances()) {
+      boolean terminated = Ec2Utils.terminateInstanceAndWait(ec2Client, instanceId, logger());
+      if (!terminated) {
         markFailed("Could not terminate the instance");
         return false;
       }
-    } catch (Exception e) {
-      markFailed("Could not terminate instance: " + e);
-      return false;
-    }
-
-    getResult().appendOut("Terminate instance issued");
-    try {
-      waitForInstanceStateChange(ec2Client, instanceId, terminatedStates);
     } catch (InterruptedException e) {
       markFailed(getName() + " has been interrupted.");
       return false;
     }
+    getResult().appendOut("Terminate instance issued");
     return true;
   }
 
@@ -138,49 +119,13 @@ public class TerminateEC2InstanceAction extends NodeAction {
     throw new Exception("Failed to find instance " + instanceId);
   }
 
-  private void waitForInstanceStateChange(Ec2Client client,
-                                          String instanceId,
-                                          Set<InstanceStateName> targetStates) throws InterruptedException {
-    DescribeInstanceStatusRequest instanceStatusRequest = DescribeInstanceStatusRequest.builder()
-        .instanceIds(instanceId).includeAllInstances(true).build();
-    int retries = 3;
-    while (true) {
-      Thread.sleep(5000);
-      try {
-        DescribeInstanceStatusResponse resp = client.describeInstanceStatus(instanceStatusRequest);
-        if (resp.hasInstanceStatuses()) {
-          InstanceStateName instanceState = resp.instanceStatuses().get(0).instanceState().name();
-          if (targetStates.contains(instanceState)) {
-            break;
-          }
-        }
-      } catch (Exception e) {
-        if (retries > 0) {
-          logger().log(Level.WARNING, "Exception happened when waiting for instance status, retrying for " + retries + " times: ", e);
-        } else {
-          throw e;
-        }
-        retries--;
-      }
-    }
-  }
-
   @Override
   public String getName() {
     return "TerminateEC2Node " + getHostname() + " (" + getInstanceId() + ")";
   }
 
   protected InstanceStateName getInstanceState(Ec2Client ec2Client) throws Exception {
-    // fetch instance info from EC2
-    String hostname = null;
-    // get hostname from agent node info if it exists
-    if (node.getAgentNodeInfo() != null) {
-      hostname = node.getAgentNodeInfo().getHostname();
-    }
-    // fallback to current node info if hostname not in agent node info
-    if (hostname == null) {
-      hostname = node.getCurrentNodeInfo().getHostname();
-    }
+    String hostname = Ec2Utils.resolveHostname(node);
     setHostname(hostname);
     Map<String, String> env = node.getAgentNodeInfo().getEnvironment();
     if (!env.containsKey(OrionConstants.INSTANCE_ID)) {

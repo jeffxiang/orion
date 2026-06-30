@@ -1,6 +1,7 @@
 package com.pinterest.orion.core.actions.memq;
 
 import com.pinterest.orion.core.Node;
+import com.pinterest.orion.core.actions.aws.Ec2Utils;
 import com.pinterest.orion.core.actions.generic.NodeDecommissionAction;
 import com.pinterest.orion.core.memq.MemqCluster;
 import com.pinterest.orion.core.actions.aws.EC2Helper;
@@ -28,7 +29,6 @@ public abstract class MemqBrokerDecommissionAction extends NodeDecommissionActio
             return false;
         }
         // Check if the host is pending termination.
-        // The host should be in pending termination status after the API call.
         Thread.sleep(getPostTerminationCheckWaitTimeMs());
         if (!getEC2Helper().isHostPendingTermination(hostName)) {
             markFailed(String.format("Failed post termination check for host %s(%s) in cluster %s.",
@@ -36,24 +36,16 @@ public abstract class MemqBrokerDecommissionAction extends NodeDecommissionActio
             return false;
         }
         getResult().appendOut("Host " + hostName + " is in pending termination status.");
-        // Wait for the host to terminate. Check every 5 minutes for 30 minutes.
-        // If the host is still not terminated after 30 minutes, mark the action as failed.
-        long startTime = System.currentTimeMillis();
-        while (true) {
-            Thread.sleep(getTerminationCheckTimeIntervalMs());
-            long elapsedTime = System.currentTimeMillis() - startTime;
-            if (getEC2Helper().isHostTerminated(hostName)) {
-                getResult().appendOut(String.format("Host %s(%s) in cluster %s has been terminated.",
-                        hostName, instanceId, clusterId));
-                break;
-            } else if (elapsedTime > getTerminationCheckTimeoutMs()) {
-                markFailed(String.format("Timed out waiting for host %s(%s) in cluster %s to terminate.",
-                        hostName, instanceId, clusterId));
-                return false;
-            }
-            getResult().appendOut(String.format("Host %s(%s) in cluster %s is still terminating after %d ms.",
-                    hostName, instanceId, clusterId, elapsedTime));
+        // Wait for the host to terminate using shared polling utility.
+        boolean terminated = Ec2Utils.pollUntilHostTerminated(
+                getEC2Helper(), hostName, getTerminationCheckTimeIntervalMs(), getTerminationCheckTimeoutMs(), logger);
+        if (!terminated) {
+            markFailed(String.format("Timed out waiting for host %s(%s) in cluster %s to terminate.",
+                    hostName, instanceId, clusterId));
+            return false;
         }
+        getResult().appendOut(String.format("Host %s(%s) in cluster %s has been terminated.",
+                hostName, instanceId, clusterId));
         // Remove the node from the Orion cluster and mark the action as succeeded
         super.decommission(node);
         markSucceeded();
