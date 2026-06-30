@@ -15,34 +15,13 @@
  *******************************************************************************/
 package com.pinterest.orion.core.actions.pagerduty;
 
-import java.util.List;
-
 import com.pinterest.orion.core.utils.pagerduty.PagerDutyClient;
 
 public class PDAckIncidentsAction extends PDBaseAction {
 
   @Override
   public void runAction() throws Exception {
-
-    PagerDutyClient pd = getPagerDutyClient();
-
-    if (!containsAttribute(PDBaseAction.ATTR_PD_INCIDENT_IDS_KEY)) {
-      markFailed("No incidents in attributes");
-      return;
-    }
-    List<String> incidentIds = getAttribute(PDBaseAction.ATTR_PD_INCIDENT_IDS_KEY).getValue();
-    String notes = null;
-
-    if (containsAttribute(PDBaseAction.ATTR_PD_NOTES_KEY)) {
-      notes = getAttribute(PDBaseAction.ATTR_PD_NOTES_KEY).getValue();
-      for(String id : incidentIds) {
-        pd.addNoteToIncident(id, notes);
-      }
-    }
-    pd.acknowledgeIncidents(incidentIds);
-
-    markSucceeded();
-
+    runBulkIncidentAction(PagerDutyClient::acknowledgeIncidents);
   }
 
   @Override

@@ -15,6 +15,8 @@
  *******************************************************************************/
 package com.pinterest.orion.core.actions.pagerduty;
 
+import java.util.List;
+
 import com.pinterest.orion.core.Cluster;
 import com.pinterest.orion.core.actions.Action;
 import com.pinterest.orion.core.utils.pagerduty.PagerDutyClient;
@@ -33,4 +35,31 @@ public abstract class PDBaseAction extends Action {
     return getAttribute(cluster, PagerDutyClient.ATTR_PD_CLIENT_KEY).getValue();
   }
 
+  /**
+   * Common logic for PagerDuty bulk-incident actions: validates attributes,
+   * adds notes if present, then delegates to the subclass-specific PD API call.
+   */
+  protected void runBulkIncidentAction(BulkIncidentOperation operation) throws Exception {
+    PagerDutyClient pd = getPagerDutyClient();
+
+    if (!containsAttribute(ATTR_PD_INCIDENT_IDS_KEY)) {
+      markFailed("No incidents in attributes");
+      return;
+    }
+    List<String> incidentIds = getAttribute(ATTR_PD_INCIDENT_IDS_KEY).getValue();
+
+    if (containsAttribute(ATTR_PD_NOTES_KEY)) {
+      String notes = getAttribute(ATTR_PD_NOTES_KEY).getValue();
+      for (String id : incidentIds) {
+        pd.addNoteToIncident(id, notes);
+      }
+    }
+    operation.execute(pd, incidentIds);
+    markSucceeded();
+  }
+
+  @FunctionalInterface
+  protected interface BulkIncidentOperation {
+    void execute(PagerDutyClient pd, List<String> incidentIds) throws Exception;
+  }
 }

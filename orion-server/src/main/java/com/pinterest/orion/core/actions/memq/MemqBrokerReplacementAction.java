@@ -1,8 +1,11 @@
 package com.pinterest.orion.core.actions.memq;
 
+import com.pinterest.orion.core.actions.aws.Ec2Utils;
 import com.pinterest.orion.core.actions.generic.NodeAction;
 import com.pinterest.orion.core.memq.MemqCluster;
 import com.pinterest.orion.core.actions.aws.EC2Helper;
+
+import java.util.logging.Logger;
 
 public abstract class MemqBrokerReplacementAction extends NodeAction {
 
@@ -11,6 +14,7 @@ public abstract class MemqBrokerReplacementAction extends NodeAction {
     private static final int TERMINATION_CHECK_TIMEOUT_MS = 1_800_000; // 30 minutes
     private static final int REPLACEMENT_CHECK_TIME_INTERVAL_MS = 60_000; // 1 minute
     private static final int REPLACEMENT_CHECK_TIMEOUT_MS = 3_600_000; // 1 hour
+    private Logger logger = Logger.getLogger(this.getClass().getName());
 
     @Override
     public void runAction() throws Exception {
@@ -41,36 +45,29 @@ public abstract class MemqBrokerReplacementAction extends NodeAction {
                     hostName, instanceId, clusterId));
         }
         // Check if the host is pending termination.
-        // The host should be in pending termination status after the API call.
         Thread.sleep(getPostTerminationCheckWaitTimeMs());
         if (!getEC2Helper().isHostPendingTermination(hostName)) {
             markFailed(String.format("Failed post termination check for host %s(%s) in cluster %s.",
                     hostName, instanceId, clusterId));
         }
         getResult().appendOut("Host " + hostName + " is in pending termination status.");
-        // Wait for the host to terminate.
-        long startTime = System.currentTimeMillis();
-        while (true) {
-            Thread.sleep(getTerminationCheckTimeIntervalMs());
-            long elapsedTime = System.currentTimeMillis() - startTime;
-            if (getEC2Helper().isHostTerminated(hostName)) {
-                getResult().appendOut(String.format("Host %s(%s) in cluster %s has been terminated.",
-                        hostName, instanceId, clusterId));
-                break;
-            } else if (elapsedTime > getTerminationCheckTimeoutMs()) {
-                markFailed(String.format("Timed out waiting for host %s(%s) in cluster %s to terminate.",
-                        hostName, instanceId, clusterId));
-                break;
-            }
-            getResult().appendOut(String.format("Host %s(%s) in cluster %s is still terminating after %d ms.",
-                    hostName, instanceId, clusterId, elapsedTime));
+        // Wait for the host to terminate using shared polling utility.
+        boolean terminated = Ec2Utils.pollUntilHostTerminated(
+                getEC2Helper(), hostName, getTerminationCheckTimeIntervalMs(), getTerminationCheckTimeoutMs(), logger);
+        if (terminated) {
+            getResult().appendOut(String.format("Host %s(%s) in cluster %s has been terminated.",
+                    hostName, instanceId, clusterId));
+        } else {
+            markFailed(String.format("Timed out waiting for host %s(%s) in cluster %s to terminate.",
+                    hostName, instanceId, clusterId));
         }
         // Wait for the replacement host to be added to the cluster.
         // If the broker count is >= the initial count, the replacement is successful.
         node.getCluster().getNodeMap().remove(node.getCurrentNodeInfo().getNodeId());
+        long replacementStartTime = System.currentTimeMillis();
         while (true) {
             int currentBrokerCount = getRunningBrokerCount(getClusterBrokerPrefix(clusterId));
-            long elapsedTime = System.currentTimeMillis() - startTime;
+            long elapsedTime = System.currentTimeMillis() - replacementStartTime;
             if (currentBrokerCount >= startBrokerCount) {
                 getResult().appendOut("Replacement host has been added to the cluster. " +
                         "Current broker count: " + currentBrokerCount);

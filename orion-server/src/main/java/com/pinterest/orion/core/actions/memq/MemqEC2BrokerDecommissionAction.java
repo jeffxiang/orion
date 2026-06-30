@@ -6,17 +6,10 @@ import com.pinterest.orion.core.actions.generic.NodeDecommissionAction;
 import com.pinterest.orion.core.memq.MemqCluster;
 import com.pinterest.orion.core.actions.aws.EC2Helper;
 import software.amazon.awssdk.services.ec2.Ec2Client;
-import software.amazon.awssdk.services.ec2.model.InstanceStateName;
 import software.amazon.awssdk.services.ec2.model.TerminateInstancesRequest;
 import software.amazon.awssdk.services.ec2.model.TerminateInstancesResponse;
 
-import java.util.Arrays;
-import java.util.HashSet;
-import java.util.Set;
-
 public abstract class MemqEC2BrokerDecommissionAction extends NodeDecommissionAction {
-    protected static Set<InstanceStateName> TERMINATION_STATE = new HashSet<>(
-            Arrays.asList(InstanceStateName.STOPPED, InstanceStateName.TERMINATED));
 
     /**
      * Decommission the node by terminating the EC2 host via the EC2 client.
@@ -59,7 +52,7 @@ public abstract class MemqEC2BrokerDecommissionAction extends NodeDecommissionAc
 
     protected boolean isInstanceTerminated(Ec2Client ec2Client, String instanceId) {
         try {
-            Ec2Utils.waitForInstanceStateChange(ec2Client, instanceId, TERMINATION_STATE, logger());
+            Ec2Utils.waitForInstanceStateChange(ec2Client, instanceId, Ec2Utils.EC2_TERMIMATED_STATES, logger());
         } catch (Exception e) {
             return false;
         }
